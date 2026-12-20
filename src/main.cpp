@@ -594,7 +594,7 @@ public:
         if (c.kind == Kind::Choice) text = c.items.empty() ? L"Нет доступных устройств" : c.items[c.selected];
         else if (c.kind == Kind::Toggle) text=tr(text)+(c.checked?(english?L": on":L": включено"):(english?L": off":L": выключено"));
         else if(c.kind==Kind::Slider) text+=L" · "+std::to_wstring(c.selected)+L"%";
-        text=tr(text);if(id==UpdateApp)text=english?L"Update":L"Обновить";SetWindowTextW(c.window, text.c_str()); InvalidateRect(c.window, nullptr, FALSE);
+        text=tr(text);if(id==UpdateApp)text=update_core::button(english);SetWindowTextW(c.window, text.c_str()); InvalidateRect(c.window, nullptr, FALSE);
     }
     void setChecked(int id, bool value) { controls.at(id).checked = value; updateText(id); }
     void refresh() {
@@ -742,7 +742,7 @@ public:
         add(Language,Kind::Choice,L"Язык интерфейса",422,226,270,36);
         setItems(Language,{L"Русский",L"English"});
         add(SaveFolder,Kind::Button,L"Выбрать",602,316,90,36);
-        add(UpdateApp,Kind::Button,L"Обновить",580,466,112,36);
+        add(UpdateApp,Kind::Button,L"Обновить",502,476,190,36);
         add(ConnectLink,Kind::Segment,L"by connect.",316,528,88,24);
         add(SourceKind,Kind::Choice,L"Источник",24,128,178,34);setItems(SourceKind,{L"Запись экрана",L"Отдельное окно"});
         add(Refresh,Kind::Button,L"Обновить",214,128,96,34);
@@ -865,7 +865,7 @@ public:
             heading(t(L"Сохранение записи",L"Recording storage"),276);c.label(t(L"Папка записи",L"Recording folder"),D2D1::RectF(28,316,412,352),13);c.box(D2D1::RectF(422,316,592,352),field,7,line);c.label(saveFolder,D2D1::RectF(432,316,582,352),12,false,c.muted());if (!recorder.busy()) c.button(t(L"Выбрать",L"Choose"),rect(SaveFolder),false,settingsHover==SaveFolder);
             else c.label(t(L"После записи",L"After recording"),rect(SaveFolder),11,false,c.muted(),DWRITE_TEXT_ALIGNMENT_CENTER);
             c.label(t(L"MP4 сохраняются автоматически с датой и временем.",L"MP4 files are saved automatically with date and time."),D2D1::RectF(28,357,692,369),12,false,c.muted());
-            heading(t(L"О Screencast",L"About Screencast"),370);c.label(t(L"Версия Screencast",L"Screencast version"),D2D1::RectF(28,405,542,432),13);c.label(SCREENCAST_VERSION_W,D2D1::RectF(542,405,692,432),13,false,0,DWRITE_TEXT_ALIGNMENT_TRAILING);c.line(28,434,692,434,line,1);c.label(t(L"Разработчик",L"Developer"),D2D1::RectF(28,436,512,463),13);c.label(L"Sander Stripa",D2D1::RectF(512,436,692,463),13,false,c.muted(),DWRITE_TEXT_ALIGNMENT_TRAILING);c.button(t(L"Обновить",L"Update"),rect(UpdateApp),false,settingsHover==UpdateApp);
+            heading(t(L"О Screencast",L"About Screencast"),370);c.label(t(L"Версия Screencast",L"Screencast version"),D2D1::RectF(28,405,542,432),13);c.label(SCREENCAST_VERSION_W,D2D1::RectF(542,405,692,432),13,false,0,DWRITE_TEXT_ALIGNMENT_TRAILING);c.line(28,434,692,434,line,1);c.label(t(L"Разработчик",L"Developer"),D2D1::RectF(28,436,512,463),13);c.label(L"Sander Stripa",D2D1::RectF(512,436,692,463),13,false,c.muted(),DWRITE_TEXT_ALIGNMENT_TRAILING);c.line(28,469,692,469,line,1);update_core::draw(c,english,SCREENCAST_VERSION_W,28,472,rect(UpdateApp),settingsHover==UpdateApp);
             c.label(L"by connect.",rect(ConnectLink),11,false,settingsHover==ConnectLink?(dark?0xb6b7bd:0x55585d):c.muted(),DWRITE_TEXT_ALIGNMENT_CENTER);
             c.rt->SetTransform(D2D1::Matrix3x2F::Identity());
             if(layerTarget){
@@ -955,7 +955,7 @@ public:
             label=tr(control.label)+(english ? L" (before recording)" : L" (до начала записи)");
         label=tr(label);
         if(item.CtlID==SaveFolder)label=english?L"Choose":L"Выбрать";
-        if(item.CtlID==UpdateApp)label=english?L"Update":L"Обновить";
+        if(item.CtlID==UpdateApp)label=update_core::button(english);
         if(item.CtlID==Minimize || item.CtlID==Close || item.CtlID==CloseSettings){
             auto over=item.CtlID==Minimize?palette.hover:(dark?RGB(84,36,47):RGB(246,209,217));
             Gdiplus::Graphics g(dc);g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -1080,7 +1080,7 @@ public:
             return;
         }
         if(id==OpenSettings||id==CloseSettings){animateSettings(id==OpenSettings);return;}
-        if(id==UpdateApp){if(!update_core::start(window,english))notice(english?L"Could not start updater":L"Не удалось запустить обновление");return;}
+        if(id==UpdateApp){update_core::start(window,english,L"Screencast");settingsLayer.Reset();InvalidateRect(window,nullptr,FALSE);return;}
         if(id==ConnectLink){openExternal(L"https://connect.sanderstripa.com/");return;}
         if(id==Minimize){ShowWindow(window,SW_MINIMIZE);return;}
         if(id==Close){SendMessageW(window,WM_CLOSE,0,0);return;}
@@ -1407,6 +1407,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
             else if (!result->success && !result->cancelled) app->notice(result->message + (result->path.empty() ? L"" : L"\n" + result->path));
             return 0;
         }
+        case update_core::statusMessage:update_core::receive(wParam,lParam);app->settingsLayer.Reset();InvalidateRect(hwnd,nullptr,FALSE);return 0;
         case update_core::stopMessage:
             if(app->recorder.busy()||app->finishing||app->pendingRecording||app->closing)return 0;
             PostMessageW(hwnd,WM_CLOSE,0,0);return 1;
@@ -1518,7 +1519,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             diagnostics=(state.recordingTestDirectory/L"recording-ui-error.txt").wstring();SetTimer(hwnd,7,50,nullptr);
         }
         if(instanceGuard)instanceGuard->markReady();
-        if(!diagnosticMode)update_core::ready();
+        if(!diagnosticMode&&update_core::ready())state.animateSettings(true);
         if (!state.snapshotPath.empty()) SetTimer(hwnd, 2, 1000, nullptr);
         if(!state.idleTestPath.empty())SetTimer(hwnd,3,1000,nullptr);
         MSG message{}; int value{};
