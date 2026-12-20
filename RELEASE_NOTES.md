@@ -1,4 +1,5 @@
-# Screencast 1.6.3
+# Screencast 1.6.4
 
-- Обновлена компактная панель записи в горизонтальной и вертикальной ориентациях. В вертикальной панели индикатор записи расположен над таймером, в горизонтальной — рядом.
-- Перерисованы и отцентрированы кнопки паузы и возобновления, звука, возврата в основное окно и остановки записи.
+- Added Update Core for in-app GitHub release checks, verified downloads, safe restart and rollback on startup failure.
+- Existing application settings, data, appearance and functionality are retained.
+- Install this version once from the normal Windows installer; subsequent compatible releases can be installed from the existing Update button.

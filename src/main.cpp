@@ -1,4 +1,5 @@
 #include "common.h"
+#include "update_core.h"
 #include "capture.h"
 #include "audio.h"
 #include "camera.h"
@@ -1079,7 +1080,7 @@ public:
             return;
         }
         if(id==OpenSettings||id==CloseSettings){animateSettings(id==OpenSettings);return;}
-        if(id==UpdateApp){openExternal(L"https://github.com/sanderstripa/screencast/releases");return;}
+        if(id==UpdateApp){if(!update_core::start(window,english))notice(english?L"Could not start updater":L"Не удалось запустить обновление");return;}
         if(id==ConnectLink){openExternal(L"https://connect.sanderstripa.com/");return;}
         if(id==Minimize){ShowWindow(window,SW_MINIMIZE);return;}
         if(id==Close){SendMessageW(window,WM_CLOSE,0,0);return;}
@@ -1406,6 +1407,9 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
             else if (!result->success && !result->cancelled) app->notice(result->message + (result->path.empty() ? L"" : L"\n" + result->path));
             return 0;
         }
+        case update_core::stopMessage:
+            if(app->recorder.busy()||app->finishing||app->pendingRecording||app->closing)return 0;
+            PostMessageW(hwnd,WM_CLOSE,0,0);return 1;
         case WM_CLOSE:
             app->saveWindowPosition();
             if (app->recorder.busy() || app->finishing) {
@@ -1514,6 +1518,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             diagnostics=(state.recordingTestDirectory/L"recording-ui-error.txt").wstring();SetTimer(hwnd,7,50,nullptr);
         }
         if(instanceGuard)instanceGuard->markReady();
+        if(!diagnosticMode)update_core::ready();
         if (!state.snapshotPath.empty()) SetTimer(hwnd, 2, 1000, nullptr);
         if(!state.idleTestPath.empty())SetTimer(hwnd,3,1000,nullptr);
         MSG message{}; int value{};
