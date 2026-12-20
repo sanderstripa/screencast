@@ -22,7 +22,7 @@ jobs:
           Push-Location update-core
           go test ./...
           if ($LASTEXITCODE) { throw 'Update Core tests failed' }
-          go build -trimpath -ldflags "-H windowsgui -s -w -X main.product=Screencast -X main.repo=screencast -X main.current=1.6.5" -o ../UpdateCore.exe .
+          go build -trimpath -ldflags "-H windowsgui -s -w -X main.product=Screencast -X main.repo=screencast -X main.current=1.6.6" -o ../UpdateCore.exe .
           if ($LASTEXITCODE) { throw 'Update Core build failed' }
           Pop-Location
       - name: Configure
@@ -109,7 +109,7 @@ jobs:
           Copy-Item UpdateCore.exe dist/Screencast/UpdateCore.exe
           Copy-Item scripts dist/Screencast/scripts -Recurse
           Compress-Archive dist/Screencast/* dist/Screencast-Windows-x64.zip
-          Copy-Item dist/Screencast-Windows-x64.zip dist/Screencast-1.6.5-Update-x64.zip
+          Copy-Item dist/Screencast-Windows-x64.zip dist/Screencast-1.6.6-Update-x64.zip
           Get-Item dist/Screencast-Windows-x64.zip | Select-Object Name, Length
       - name: Verify rendered themes
         run: |
@@ -117,7 +117,7 @@ jobs:
           python tests/verify_themes.py build/smoke
       - name: Build shared CONNECT Installer
         run: |
-          ./scripts/build-connect-installer.ps1 -PayloadPath "$PWD/dist/Screencast-Windows-x64.zip" -Version '1.6.5' -OutFile "$PWD/dist/Screencast-1.6.5-Release-x64.exe" -TestUI
+          ./scripts/build-connect-installer.ps1 -PayloadPath "$PWD/dist/Screencast-Windows-x64.zip" -Version '1.6.6' -OutFile "$PWD/dist/Screencast-1.6.6-Release-x64.exe" -TestUI
 
       - name: Verify app, installer and shell branding
         shell: pwsh
@@ -131,11 +131,11 @@ jobs:
             $link=$shell.CreateShortcut((Join-Path $folder $name))
             $link.TargetPath=$app;$link.IconLocation="$icon,0";$link.Save()
           }
-          ./tests/verify_shell.ps1 -App $app -Setup "$PWD/dist/Screencast-1.6.5-Release-x64.exe" -Shortcuts $folder -IconsOnly
+          ./tests/verify_shell.ps1 -App $app -Setup "$PWD/dist/Screencast-1.6.6-Release-x64.exe" -Shortcuts $folder -IconsOnly
 
       - name: Verify native update payload and application lifecycle
         run: |
-          $archive = (Resolve-Path 'dist/Screencast-1.6.5-Update-x64.zip').Path
+          $archive = (Resolve-Path 'dist/Screencast-1.6.6-Update-x64.zip').Path
           $process = Start-Process UpdateCore.exe -ArgumentList @('--verify-package', ('"'+$archive+'"')) -Wait -PassThru
           if ($process.ExitCode) { throw 'Update payload validation failed' }
           python update-core/lifecycle.py dist/Screencast/Screencast.exe ScreencastWindow
@@ -146,23 +146,23 @@ jobs:
           path: dist/Screencast-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Screencast-1.6.5-Release-x64
-          path: dist/Screencast-1.6.5-Release-x64.exe
+          name: Screencast-1.6.6-Release-x64
+          path: dist/Screencast-1.6.6-Release-x64.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verification-files
           path: build/smoke
-      - name: Publish Screencast 1.6.5
+      - name: Publish Screencast 1.6.6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.6.5 *> $null
+          gh release view v1.6.6 *> $null
           if ($LASTEXITCODE -eq 0) { exit 0 }
-          $files = @('dist/Screencast-1.6.5-Release-x64.exe', 'dist/Screencast-Windows-x64.zip','dist/Screencast-1.6.5-Update-x64.zip')
+          $files = @('dist/Screencast-1.6.6-Release-x64.exe', 'dist/Screencast-Windows-x64.zip','dist/Screencast-1.6.6-Update-x64.zip')
           $sums = foreach ($file in $files) { "$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($file))" }
           $sums | Set-Content -LiteralPath SHA256SUMS.txt -Encoding ascii
-          gh release create v1.6.5 @files SHA256SUMS.txt --target $env:GITHUB_SHA --latest --title 'Screencast 1.6.5' --notes-file RELEASE_NOTES.md
+          gh release create v1.6.6 @files SHA256SUMS.txt --target $env:GITHUB_SHA --latest --title 'Screencast 1.6.6' --notes-file RELEASE_NOTES.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

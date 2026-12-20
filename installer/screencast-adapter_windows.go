@@ -52,7 +52,15 @@ func New() *Adapter {
 	return &Adapter{dir: dir}
 }
 func (a *Adapter) Config() core.Config {
-	return products.Configure("screencast", a.dir, assets)
+	c := products.Configure("screencast", a.dir, assets)
+	c.SystemTheme = "light"
+	if k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE); err == nil {
+		if v, _, err := k.GetIntegerValue("AppsUseLightTheme"); err == nil && v == 0 {
+			c.SystemTheme = "dark"
+		}
+		k.Close()
+	}
+	return c
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 func runPS(script string) error {

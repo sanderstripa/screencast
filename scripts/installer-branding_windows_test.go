@@ -49,3 +49,12 @@ func TestInstalledBrandingAndLegacyIconUpgrade(t *testing.T) {
  count:=0
  adaptertest.Lifecycle(t,"screencast","Screencast.exe",func() core.Adapter{return &checkedBranding{Adapter:New(),t:t,installs:&count}})
 }
+
+func TestInstallerFollowsWindowsTheme(t *testing.T) {
+ expected := "light"
+ if k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE); err == nil {
+  if v, _, err := k.GetIntegerValue("AppsUseLightTheme"); err == nil && v == 0 { expected = "dark" }
+  k.Close()
+ }
+ if got := New().Config().SystemTheme; got != expected { t.Fatalf("Windows theme: got %q; want %q", got, expected) }
+}
