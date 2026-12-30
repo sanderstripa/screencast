@@ -37,3 +37,9 @@ for name, has_audio in (("synthetic-silent.mp4", False), ("synthetic-audio.mp4",
                 assert abs(peak - expected) < 2, (peak, expected)
                 assert 0.12 < np.sqrt(np.mean(signal ** 2)) < 0.25
     print(f"{name}: decoded 90 H.264 frames, timing and letterboxing verified; audio={has_audio}")
+
+with av.open(str(root / "synthetic-delayed.mp4")) as container:
+    times = [float(f.pts * f.time_base) for f in container.decode(video=0)]
+    expected = list(range(16)) + list(range(45, 90))
+    assert len(times) == len(expected), len(times)
+    assert all(abs(t - i / 30) < .002 for t, i in zip(times, expected)), times

@@ -1,4 +1,5 @@
 #include "recorder.h"
+#include "window_video.h"
 #include "capture.h"
 #include "audio.h"
 #include "camera.h"
@@ -29,18 +30,23 @@ public:
         check(value->AddBuffer(buffer.Get())); check(value->SetSampleTime(timestamp));
         check(value->SetSampleDuration(duration)); check(sink->WriteSample(stream, value.Get()));
     }
-    void video(Image const& image, int64_t frame) {
+    void video(Image const& image, int64_t frame, int64_t span = 1) {
         // Keep MP4 dimensions fixed. Resized source windows are letterboxed, never stretched.
         Image canvas;
         Image const* source = &image;
         if (image.width != width || image.height != height) {
             canvas = {width, height, std::vector<uint8_t>(static_cast<size_t>(width) * height * 4, 0)};
-            double scale = std::min(static_cast<double>(width) / image.width, static_cast<double>(height) / image.height);
-            int w = std::max(1, static_cast<int>(image.width * scale)), h = std::max(1, static_cast<int>(image.height * scale));
-            auto scaled = resizeImage(image, w, h);
+            Image scaled;
+            if (!needsOnlyPadding(image.width, image.height, width, height)) {
+                double scale = std::min(static_cast<double>(width) / image.width, static_cast<double>(height) / image.height);
+                scaled = resizeImage(image, std::max(1, static_cast<int>(image.width * scale)),
+                                     std::max(1, static_cast<int>(image.height * scale)));
+                source = &scaled;
+            }
+            int w = source->width, h = source->height;
             int x = (width - w) / 2, y = (height - h) / 2;
             for (int row = 0; row < h; ++row) memcpy(canvas.bgra.data() + (static_cast<size_t>(y + row) * width + x) * 4,
-                scaled.bgra.data() + static_cast<size_t>(row) * w * 4, w * 4);
+                source->bgra.data() + static_cast<size_t>(row) * w * 4, w * 4);
             source = &canvas;
         }
         nv12.resize(static_cast<size_t>(width) * height * 3 / 2);
@@ -60,7 +66,7 @@ public:
             nv12[uv + 1] = byte(((112 * r - 94 * g - 18 * b + 128) >> 8) + 128);
         }
         auto time = frame * 10000000 / fps_;
-        sample(videoStream, nv12.data(), static_cast<DWORD>(nv12.size()), time, (frame + 1) * 10000000 / fps_ - time);
+        sample(videoStream, nv12.data(), static_cast<DWORD>(nv12.size()), time, (frame + span) * 10000000 / fps_ - time);
     }
     void audio(std::vector<int16_t> const& pcm, int64_t frame) {
         auto count = static_cast<int64_t>(pcm.size() / 2);
@@ -274,9 +280,11 @@ void Recorder::start(Settings settings, HWND notify) {
                     // Window capture excludes unrelated top-level windows, so composite there only.
                     if (cameraImage && settings.live->cameraEnabled && !settings.target.monitor) compositeCamera(output, *cameraImage, position,settings.live->cameraMirror);
                     preview_=std::make_shared<Image>(resizeImage(output,480,std::max(1,output.height*480/output.width)));
-                    writer->video(output, videoFrame++);
+                    auto span = settings.target.monitor ? 1 : windowFrameSpan(videoFrame, ready, settings.fps);
+                    writer->video(output, videoFrame, span);
+                    videoFrame += span;
                     // Falling behind by >3 s signals overload instead of allocating an unbounded queue.
-                    if (boundary < 0 && clock100ns() - epoch - omitted - videoFrame * 10000000 / settings.fps > 30000000)
+                    if (settings.target.monitor && boundary < 0 && clock100ns() - epoch - omitted - videoFrame * 10000000 / settings.fps > 30000000)
                         throw winrt::hresult_error(E_FAIL, L"Компьютер не успевает кодировать запись. Уменьшите разрешение источника или выключите замену фона");
                 }
                 if (audioTrack) {
@@ -364,6 +372,7 @@ int encoderSelfTest(std::wstring const& directory) {
                 image.bgra[i+3] = 255;
             }
             // Exercise odd source size and resized-window letterboxing as well.
+            if (frame < 30) image = resizeImage(image, 639, 359);
             if (frame >= 30 && frame < 60) image = resizeImage(image, 411, 273);
             writer.video(image, frame);
             if (audio) {
@@ -376,6 +385,16 @@ int encoderSelfTest(std::wstring const& directory) {
             }
         }
         writer.finalize();
+    }
+    {
+        Writer delayed(directory + L"\\synthetic-delayed.mp4", 640, 360, 30, false);
+        Image window{639, 359, std::vector<uint8_t>(639 * 359 * 4, 150)};
+        for (int64_t frame = 0; frame < 90;) {
+            auto span = frame == 15 ? windowFrameSpan(frame, 15000000, 30) : 1;
+            delayed.video(window, frame, span);
+            frame += span;
+        }
+        delayed.finalize();
     }
     Writer cameraWriter(directory+L"\\synthetic-camera.mp4",640,360,30,false);
     Image camera{128,128,std::vector<uint8_t>(128*128*4)};

@@ -1,3 +1,4 @@
+#include "../src/window_video.h"
 #include "../src/dsp.h"
 #include "../src/spectral.h"
 #include "../src/motion.h"
@@ -9,6 +10,11 @@
 void require(bool condition, char const* message) { if (!condition) throw std::runtime_error(message); }
 int main() {
     try {
+        require(needsOnlyPadding(1919,1079,1920,1080) && needsOnlyPadding(1920,1079,1920,1080),"odd window resampled");
+        require(!needsOnlyPadding(411,273,640,360),"resized window not scaled");
+        require(windowFrameSpan(0,1000000,30)==1,"normal frames skipped");
+        require(windowFrameSpan(30,50000000,30)==120,"window backlog not cleared");
+        require(windowFrameSpan(60,12500001,60)==16,"fractional stop boundary lost");
         std::array<uint8_t,16> pixels{0,0,0,255,100,100,100,255,200,200,200,255,240,240,240,255};
         auto center=sampleBgra(pixels.data(),2,2,.5f,.5f);
         require(std::abs(center[0]-135)<.01f,"resizing still uses nearest-neighbor pixels");
